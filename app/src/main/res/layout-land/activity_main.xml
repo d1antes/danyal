@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <LinearLayout
+        android:id="@+id/mainContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvCaption"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/manrope"
+                android:letterSpacing="0.42"
+                android:text="DANYAL"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSettings"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:fontFamily="@font/manrope"
+                android:gravity="center_vertical"
+                android:letterSpacing="0.20"
+                android:paddingStart="10dp"
+                android:paddingEnd="2dp"
+                android:text="НАСТРОЙКИ"
+                android:textColor="#B0B0B0"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="10dp"
+            android:background="#1C1C1C" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/orbWrap"
+                android:layout_width="200dp"
+                android:layout_height="200dp">
+
+                <com.danyal.app.OrbView
+                    android:id="@+id/orb"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <TextView
+                    android:id="@+id/orbLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="@font/manrope"
+                    android:gravity="center"
+                    android:letterSpacing="0.16"
+                    android:text="CONNECT"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="28dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/manrope"
+                    android:letterSpacing="0.26"
+                    android:text="ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ"
+                    android:textColor="#8C8C8C"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:fontFamily="@font/manrope"
+                    android:lineSpacingExtra="5dp"
+                    android:text="Нажми, чтобы установить защищённое соединение."
+                    android:textColor="#F2F2F2"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="@font/manrope"
+                    android:text="Твой трафик. Твоя приватность."
+                    android:textColor="#A0A0A0"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/btnRescan"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="18dp"
+                    android:background="@drawable/btn_ghost"
+                    android:fontFamily="@font/manrope"
+                    android:gravity="center"
+                    android:letterSpacing="0.22"
+                    android:paddingStart="30dp"
+                    android:paddingEnd="30dp"
+                    android:text="ПОЧИНИТЬ"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:fontFamily="monospace"
+            android:maxLines="4"
+            android:textColor="#777777"
+            android:textIsSelectable="true"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/splashOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:clickable="false"
+        android:focusable="false">
+
+        <com.danyal.app.SplashMarkView
+            android:id="@+id/splashMark"
+            android:layout_width="300dp"
+            android:layout_height="140dp"
+            android:layout_gravity="center" />
+    </FrameLayout>
+</FrameLayout>
