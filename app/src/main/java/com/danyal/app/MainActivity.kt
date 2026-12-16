@@ -1,4 +1,4 @@
-package com.danyal.app
+﻿package com.danyal.app
 
 import android.app.Activity
 import android.content.Intent
@@ -23,8 +23,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
@@ -35,20 +33,14 @@ class MainActivity : Activity() {
         private const val PROBE_TIMEOUT_MS = 4000
         private val YOUTUBE_SITES = listOf("www.youtube.com", "youtube.com")
         private val WHATSAPP_SITES = listOf("web.whatsapp.com", "www.whatsapp.com")
-        private val RU_COLOS = setOf("DME", "LED", "SVO", "KZN", "AER")
     }
 
     private data class Candidate(
         val endpoint: String,
         val port: Int,
         val junk: Warp.Junk,
-        val colo: String?,
-        val yt: Int,
-        val wa: Int,
-        val ms: Long
+        val colo: String?
     ) {
-        val works: Boolean get() = yt > 0 && wa > 0
-        val foreign: Boolean get() = colo != null && colo !in RU_COLOS
         val label: String get() = if (colo != null) "$endpoint:$port ($colo)" else "$endpoint:$port"
         val cache: String
             get() = "$endpoint|$port|${junk.jc}|${junk.min}|${junk.max}|${if (junk.i1 != null) 1 else 0}|${colo ?: "-"}"
@@ -98,6 +90,8 @@ class MainActivity : Activity() {
         }
 
         animateIn()
+        setupFocus()
+        initUpdate()
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
@@ -169,6 +163,53 @@ class MainActivity : Activity() {
         orb.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(1040).setDuration(620).start()
     }
 
+    private fun initUpdate() {
+        val btn = findViewById<TextView>(R.id.btnUpdate)
+        btn.setOnClickListener {
+            val info = updateInfo ?: return@setOnClickListener
+            btn.isEnabled = false
+            scope.launch {
+                setStatus("Скачиваю ${info.name}…")
+                val file = withContext(Dispatchers.IO) {
+                    Update.download(client, info, java.io.File(cacheDir, "update.apk")) { p ->
+                        runOnUiThread { setStatus("Скачиваю ${info.name}… $p%") }
+                    }
+                }
+                if (file == null) {
+                    setStatus("Обновление не скачалось")
+                    btn.isEnabled = true
+                    return@launch
+                }
+                setStatus("Скачано. Подтверди установку.")
+                Update.install(this@MainActivity, file)
+            }
+        }
+        val last = prefs.getLong("upd_at", 0L)
+        if (System.currentTimeMillis() - last < 12L * 3600_000L) return
+        scope.launch {
+            val info = withContext(Dispatchers.IO) { runCatching { Update.check(client, this@MainActivity) }.getOrNull() }
+            prefs.edit().putLong("upd_at", System.currentTimeMillis()).apply()
+            if (info == null) return@launch
+            updateInfo = info
+            btn.text = "ОБНОВЛЕНИЕ ${info.name} · УСТАНОВИТЬ"
+            btn.visibility = View.VISIBLE
+            appendLog("доступно обновление ${info.name} (код ${info.code})")
+        }
+    }
+    private fun setupFocus() {
+        val wrap = findViewById<View>(R.id.orbWrap)
+        wrap.setOnFocusChangeListener { _, hasFocus ->
+            val s = if (hasFocus && !wrap.isInTouchMode) 1.05f else 1f
+            orb.animate().scaleX(s).scaleY(s).setDuration(160).start()
+        }
+        wrap.post { if (!wrap.isInTouchMode) wrap.requestFocus() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        findViewById<View>(R.id.orbWrap)?.let { if (!it.isInTouchMode) it.requestFocus() }
+    }
+
     override fun onDestroy() {
         scope.coroutineContext[Job]?.cancel()
         super.onDestroy()
@@ -213,6 +254,12 @@ class MainActivity : Activity() {
         busy = false
         prefs.edit().remove("warp_best_wifi").remove("warp_best_cell").remove("warp_best_any").apply()
         ui(OrbView.State.BUSY, "ПОЧИНКА")
+        val vpn = VpnService.prepare(this)
+        if (vpn != null) {
+            pendingAction = 2
+            startActivityForResult(vpn, REQ_VPN)
+            return
+        }
         start(2)
     }
 
@@ -258,12 +305,16 @@ class MainActivity : Activity() {
                     }
                 }
                 Warp.excluded = excludedApps()
+                if (!prefs.getBoolean("first_run_done", false)) {
+                    setStatus("Первый поиск — до 3 минут. Так только один раз.")
+                    appendLog("первый запуск: полный перебор адресов, до 3 минут")
+                }
                 appendLog("напрямую пойдут ${Warp.excluded.size} прил.")
                 setStatus(if (action == 1) "Проверяю сохранённый сервер…" else "Сканирую адреса…")
                 if (action == 1) {
                     val fixed = if (Warp.fixedEndpoint.isNotBlank())
                         Candidate(Warp.fixedEndpoint, if (Warp.fixedPort > 0) Warp.fixedPort else 2408,
-                            Warp.junkProfiles().first(), null, 1, 1, 0)
+                            Warp.junkProfiles().first(), null)
                     else null
                     val cached = fixed ?: cached()
                     if (cached != null && Warp.connect(application, cached.endpoint, cached.port, cached.junk)) {
@@ -281,6 +332,7 @@ class MainActivity : Activity() {
                 }
                 val result = warpScan(full = true)
                 if (result != null) {
+                    prefs.edit().putBoolean("first_run_done", true).apply()
                     scheduleHealthCheck()
                     ui(OrbView.State.SUCCESS, "ВКЛЮЧЕНО")
                     setStatus("Готово. WARP через $result.\nYouTube и WhatsApp открываются.")
@@ -326,7 +378,7 @@ class MainActivity : Activity() {
             if (parts[5] == "1") Warp.junkProfiles().first().i1 else null
         )
         val colo = parts.getOrNull(6)?.takeIf { it != "-" && it.isNotEmpty() }
-        return Candidate(parts[0], parts[1].toIntOrNull() ?: 2408, junk, colo, 1, 1, 0)
+        return Candidate(parts[0], parts[1].toIntOrNull() ?: 2408, junk, colo)
     }
 
     private suspend fun warpScan(full: Boolean): String? = withContext(Dispatchers.IO) {
@@ -355,59 +407,75 @@ class MainActivity : Activity() {
             Warp.disconnect()
             delay(900)
         }
+        // Этап 1: дешёвый проход по всем 14 подсетям дефолтным мусором (без туннелей внутри).
+        var bestPort = 2408
         var ws: List<Warpscout.Ep> = emptyList()
-        val profiles = Warp.junkProfiles().take(3)
-        for ((idx, junk) in profiles.withIndex()) {
-            if (idx > 0) setStatus("Подбор мусора ${idx + 1}/${profiles.size}…")
-            ws = scanViaService(junk)
-            if (ws.isNotEmpty()) {
-                scanJunk = junk
-                if (idx > 0) appendLog("мусор Jc=${junk.jc} ${junk.min}-${junk.max} подошёл")
-                break
-            }
-            appendLog("Jc=${junk.jc}: 0 адресов")
+        for (p in listOf(2408, 500, 4500)) {
+            if (ws.isNotEmpty()) break
+            setStatus("Этап 1: проверяю порт $p…")
+            ws = scanViaService(scanJunk, sample = 4, tunPing = false, deadlineSec = 18, port = p)
+            appendLog("этап 1, порт $p: ${ws.size}" + (lastScanError?.let { " ($it)" } ?: ""))
+            if (ws.isNotEmpty()) bestPort = p
         }
-        if (ws.isEmpty()) {
-            appendLog("warpscout пусто, повтор")
-            delay(1200)
-            ws = scanViaService(scanJunk)
-        }
-        appendLog("warpscout: найдено ${ws.size}" + (Warpscout.lastError?.let { " ($it)" } ?: ""))
+        appendLog("этап 1 (56 адресов): ${ws.size}" + (Warpscout.lastError?.let { " ($it)" } ?: ""))
 
-        for (ep in ws.take(6)) {
-            val c = Candidate(ep.host, ep.port, scanJunk, ep.region ?: ep.node, 1, 1, ep.tunnelPingMs.toLong())
-            appendLog("ws ${ep.host}:${ep.port} ${ep.tunnelPingMs.toInt()}мс ${ep.nodeLocation ?: ep.node ?: "?"}")
+        // Этап 2: мусор перебираем, пока не появится хоть один рабочий адрес.
+        if (ws.isEmpty()) {
+            val ladder = Warp.junkProfiles().drop(1).take(2) + Warp.randomJunk(5)
+            for ((idx, junk) in ladder.withIndex()) {
+                setStatus("Подбор мусора ${idx + 1}/${ladder.size}…")
+                ws = scanViaService(junk, sample = 4, tunPing = false, deadlineSec = 10, port = bestPort)
+                appendLog("мусор Jc=${junk.jc} ${junk.min}-${junk.max}: ${ws.size}")
+                if (ws.isNotEmpty()) {
+                    scanJunk = junk
+                    break
+                }
+            }
+        }
+
+        // Этап 3: широкий проход найденным мусором, с проверкой изнутри туннеля (loss/torn).
+        if (ws.isNotEmpty()) {
+            setStatus("Проверяю адреса изнутри туннеля…")
+            val wide = scanViaService(scanJunk, sample = 5, tunPing = true, deadlineSec = 45, port = bestPort)
+            if (wide.isNotEmpty()) ws = wide
+            appendLog("этап 3: ${ws.size}, torn ${ws.count { it.torn }}")
+        }
+
+        fun rank(list: List<Warpscout.Ep>, allowDme: Boolean, maxLoss: Double) = list
+            .filter { !it.torn }
+            .filter { allowDme || it.node?.uppercase() != "DME" }
+            .filter { it.lossPct <= maxLoss }
+            .sortedWith(
+                compareBy(
+                    { if (it.lossPct > 0) it.lossPct else 100.0 },
+                    { if (it.tunnelPingMs > 0) it.tunnelPingMs else it.pingMs }
+                )
+            )
+
+        // DME с апреля 2026 фильтруется DPI, но он лучше, чем ничего: держим последним уровнем.
+        val tiers = listOf(
+            rank(ws, allowDme = false, maxLoss = 2.0) to "чистый узел, loss ≤2%",
+            rank(ws, allowDme = false, maxLoss = 10.0) to "чистый узел, loss ≤10%",
+            rank(ws, allowDme = false, maxLoss = 100.0) to "чистый узел, любой loss",
+            rank(ws, allowDme = true, maxLoss = 2.0) to "только DME, loss ≤2%",
+            rank(ws, allowDme = true, maxLoss = 100.0) to "только DME, любой loss"
+        )
+        val picked = tiers.firstOrNull { it.first.isNotEmpty() }
+        val ranked = picked?.first ?: emptyList()
+        appendLog("выбор: ${picked?.second ?: "пусто"}, кандидатов ${ranked.size}")
+        for (ep in ranked.take(6)) {
+            val c = Candidate(ep.host, ep.port, scanJunk, ep.region ?: ep.node)
+            appendLog(
+                "ws ${ep.host}:${ep.port} ${ep.tunnelPingMs.toInt()}мс loss=${ep.lossPct.toInt()}% "
+                    + (ep.nodeLocation ?: ep.node ?: "?")
+            )
             if (verify(c)) {
                 chosen = c
                 break
             }
         }
 
-        if (chosen == null && ws.isEmpty()) {
-            // warpscout не дал адресов (сеть/учётка) — старый перебор как страховка
-            appendLog("warpscout пусто, перебор туннелем")
-            var tunnelUp = false
-            for (junk in Warp.junkProfiles()) {
-                for (endpoint in Warp.ENDPOINTS.take(4)) {
-                    for (port in Warp.PORTS.take(2)) {
-                        val ok = if (!tunnelUp) {
-                            Warp.connect(application, endpoint, port, junk).also { if (it) tunnelUp = true }
-                        } else {
-                            Warp.switchEndpoint(application, endpoint, port, junk).also { if (!it) tunnelUp = false }
-                        }
-                        if (!ok) continue
-                        delay(150)
-                        val c = Candidate(endpoint, port, junk, null, 1, 1, 0)
-                        if (verify(c)) {
-                            chosen = c
-                            break
-                        }
-                    }
-                    if (chosen != null) break
-                }
-                if (chosen != null) break
-            }
-        }
+        
 
         val result = chosen ?: run {
             Warp.disconnect()
@@ -428,6 +496,8 @@ class MainActivity : Activity() {
     }
 
     private var connectedCache: String? = null
+    private var lastScanError: String? = null
+    private var updateInfo: Update.Info? = null
 
     private fun phaseText(phase: String): String = when (phase) {
         "awg-i1" -> "Проверяю обфускацию"
@@ -456,7 +526,33 @@ class MainActivity : Activity() {
         if (raw.isBlank()) null else raw
     }
 
-    private suspend fun scanViaService(junk: Warp.Junk): List<Warpscout.Ep> = withContext(Dispatchers.IO) {
+    private suspend fun scanViaService(
+        junk: Warp.Junk,
+        sample: Int = 5,
+        tunPing: Boolean = true,
+        deadlineSec: Int = 45,
+        port: Int = 0
+    ): List<Warpscout.Ep> = withContext(Dispatchers.IO) {
+        var attempt = 0
+        while (true) {
+            val res = oneScan(junk, sample, tunPing, deadlineSec, port)
+            if (res.isNotEmpty() || lastScanError?.contains("operation_active") != true || attempt >= 5) return@withContext res
+            attempt++
+            appendLog("ядро занято прошлым сканом, повтор $attempt")
+            Warpscout.cancel()
+            delay(1500)
+        }
+        @Suppress("UNREACHABLE_CODE")
+        emptyList()
+    }
+
+    private suspend fun oneScan(
+        junk: Warp.Junk,
+        sample: Int,
+        tunPing: Boolean,
+        deadlineSec: Int,
+        port: Int
+    ): List<Warpscout.Ep> = withContext(Dispatchers.IO) {
         val out = java.io.File(cacheDir, "ws_scan.json")
         if (out.exists()) out.delete()
         val intent = Intent(this@MainActivity, WarpscoutService::class.java)
@@ -464,6 +560,11 @@ class MainActivity : Activity() {
             .putExtra("jmin", junk.min)
             .putExtra("jmax", junk.max)
             .putExtra("i1", junk.i1 ?: "")
+            .putExtra("autoI1", junk.i1 == null)
+            .putExtra("sample", sample)
+            .putExtra("tunPing", tunPing)
+            .putExtra("deadline", deadlineSec)
+            .putExtra("port", port)
             .putExtra("account", Warp.accountJson)
             .putExtra("op", "scan")
             .putExtra("out", out.absolutePath)
@@ -471,7 +572,7 @@ class MainActivity : Activity() {
         val prog = java.io.File(cacheDir, "ws_progress.txt")
         if (prog.exists()) prog.delete()
 
-        val deadline = System.currentTimeMillis() + 45_000
+        val deadline = System.currentTimeMillis() + (deadlineSec + 5) * 1000L
         while (System.currentTimeMillis() < deadline) {
             if (out.exists() && out.length() > 0) break
             if (prog.exists()) {
@@ -498,7 +599,9 @@ class MainActivity : Activity() {
         val raw = if (out.exists()) out.readText() else ""
         android.util.Log.d("Warpscout", "service result bytes=" + raw.length)
         if (raw.isBlank()) return@withContext emptyList()
-        val arr = org.json.JSONArray(raw)
+        val wrapper = runCatching { org.json.JSONObject(raw) }.getOrNull()
+        lastScanError = wrapper?.optString("error")?.takeIf { it.isNotBlank() }
+        val arr = wrapper?.optJSONArray("items") ?: org.json.JSONArray(raw)
         val list = mutableListOf<Warpscout.Ep>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
@@ -510,7 +613,10 @@ class MainActivity : Activity() {
                     o.optDouble("tunnelPing", 0.0),
                     o.optString("node").takeIf { it.isNotBlank() },
                     o.optString("nodeLocation").takeIf { it.isNotBlank() },
-                    o.optString("region").takeIf { it.isNotBlank() }
+                    o.optString("region").takeIf { it.isNotBlank() },
+                    o.optDouble("loss", 0.0),
+                    o.optDouble("speed", 0.0),
+                    o.optBoolean("torn", false)
                 )
             )
         }
@@ -537,21 +643,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun fetchColo(): String? {
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = URL("https://www.cloudflare.com/cdn-cgi/trace").openConnection() as HttpURLConnection
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            connection.setRequestProperty("Connection", "close")
-            val text = connection.inputStream.bufferedReader().use { it.readText() }
-            text.lineSequence().firstOrNull { it.startsWith("colo=") }?.removePrefix("colo=")?.trim()
-        } catch (e: Exception) {
-            null
-        } finally {
-            connection?.disconnect()
-        }
-    }
 
     private suspend fun probe(sites: List<String>): List<Boolean> = withContext(Dispatchers.IO) {
         coroutineScope { sites.map { async { probeUrl(it) } }.awaitAll() }
@@ -624,6 +715,7 @@ class MainActivity : Activity() {
     }
 
     private fun appendLog(text: String) {
+        android.util.Log.d("Danyal", text)
         runOnUiThread { log.append("$text\n") }
     }
 }

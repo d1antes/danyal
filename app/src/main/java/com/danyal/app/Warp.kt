@@ -1,4 +1,4 @@
-package com.danyal.app
+﻿package com.danyal.app
 
 import android.app.Application
 import android.util.Log
@@ -62,7 +62,18 @@ object Warp {
     var customJunk: Junk? = null
         private set
 
-    fun junkProfiles(): List<Junk> = customJunk?.let { listOf(it) } ?: JUNK_PROFILES
+    fun junkProfiles(): List<Junk> = customJunk?.let { listOf(it) + JUNK_PROFILES } ?: JUNK_PROFILES
+
+    /** Случайные наборы мусора: перебор идёт по ним, когда дефолтные не проходят. */
+    fun randomJunk(count: Int): List<Junk> {
+        val rnd = java.util.Random()
+        val i1 = JUNK_PROFILES.first().i1
+        return (1..count).map {
+            val min = 10 + rnd.nextInt(30)
+            val max = min + 20 + rnd.nextInt(120)
+            Junk(4 + rnd.nextInt(21), min, max, i1)
+        }
+    }
 
     fun loadPrefs(context: android.content.Context) {
         val p = context.getSharedPreferences("danyal", android.content.Context.MODE_PRIVATE)
@@ -97,13 +108,6 @@ object Warp {
                 addressV4 = if (it.contains("/")) it else "$it/32"
             }
         }
-    }
-
-    val PORTS = listOf(2408, 500, 1701, 4500)
-
-    val ENDPOINTS: List<String> = buildList {
-        listOf("162.159.192", "162.159.193", "188.114.96", "188.114.97")
-            .forEach { subnet -> (1..4).forEach { add("$subnet.$it") } }
     }
 
     private val I1_DEFAULT =

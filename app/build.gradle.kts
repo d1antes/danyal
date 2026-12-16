@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -6,6 +6,14 @@ plugins {
 }
 
 android {
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
+        }
+    }
     namespace = "com.danyal.app"
     compileSdk = 36
 
@@ -13,12 +21,8 @@ android {
         applicationId = "com.danyal.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
-
-        ndk {
-            abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
-        }
+        versionCode = 3
+        versionName = "1.2"
     }
 
     val keystoreProps = Properties().apply {
