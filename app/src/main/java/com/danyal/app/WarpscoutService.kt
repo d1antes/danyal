@@ -60,6 +60,16 @@ class WarpscoutService : Service() {
         }
     }
 
+    /**
+     * Число параллельных воркеров скана. 96 рукопожатий разом кладут 4-ядерный
+     * TV-стик (Cortex-A35) в полку по CPU и памяти, поэтому на слабых боксах
+     * режем до 32 — на результат скана не влияет, только на пиковую нагрузку.
+     */
+    private fun scanJobs(): Int {
+        val cores = Runtime.getRuntime().availableProcessors()
+        return if (cores <= 4) 32 else 96
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground()
         lockCpu()
@@ -88,7 +98,7 @@ class WarpscoutService : Service() {
                     autoI1 = intent?.getBooleanExtra("autoI1", true) ?: true,
                     samplePerSubnet = intent?.getIntExtra("sample", 5) ?: 5,
                     full = intent?.getBooleanExtra("full", false) ?: false,
-                    jobs = intent?.getIntExtra("jobs", 96) ?: 96,
+                    jobs = intent?.getIntExtra("jobs", scanJobs()) ?: scanJobs(),
                     timeoutSec = intent?.getIntExtra("timeout", 2) ?: 2,
                     tunPing = intent?.getBooleanExtra("tunPing", true) ?: true
                 )

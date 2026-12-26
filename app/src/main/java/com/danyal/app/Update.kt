@@ -46,16 +46,45 @@ object Update {
             if (text.isBlank()) return null
             val json = JSONObject(text)
             val code = json.optInt("versionCode", 0)
-            val apk = json.optString("url")
-            if (code <= currentCode(activity) || apk.isBlank()) return null
+            if (code <= currentCode(activity)) return null
+
+            // В update.json есть карта "apks" по ABI: берём APK под свою архитектуру.
+            // Если карта есть, но нашей ABI в ней нет — обновление не предлагаем,
+            // иначе 32-битная приставка скачает arm64 и установка упадёт.
+            val apk: String
+            val sha: String
+            if (json.optJSONObject("apks") != null) {
+                val entry = pickAbi(json) ?: return null
+                apk = entry.optString("url")
+                sha = entry.optString("sha256").ifBlank { json.optString("sha256") }.lowercase()
+            } else {
+                apk = json.optString("url")
+                sha = json.optString("sha256").lowercase()
+            }
+            if (apk.isBlank()) return null
+            android.util.Log.d("Update", "abi=" + Build.SUPPORTED_ABIS.joinToString(",") + " code=$code apk=$apk")
             return Info(
                 code = code,
                 name = json.optString("versionName", code.toString()),
                 apk = apk,
-                sha256 = json.optString("sha256").lowercase(),
+                sha256 = sha,
                 notes = json.optString("notes")
             )
         }
+    }
+
+    /** Ищет в "apks" запись под одну из поддерживаемых устройством ABI. */
+    private fun pickAbi(json: JSONObject): JSONObject? {
+        val map = json.optJSONObject("apks") ?: return null
+        for (abi in Build.SUPPORTED_ABIS) {
+            val key = when {
+                abi == "armeabi" || abi == "armeabi-v7a" || abi == "armv7l" -> "armeabi-v7a"
+                else -> abi
+            }
+            val entry = map.optJSONObject(key) ?: continue
+            if (entry.optString("url").isNotBlank()) return entry
+        }
+        return null
     }
 
     /** Скачивает APK и проверяет sha256. Возвращает файл или null. */
