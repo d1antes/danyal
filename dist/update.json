@@ -1,21 +1,21 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3",
-  "url": "https://github.com/d1antes/danyal/releases/download/v1.3/Danyal-arm64.apk",
-  "sha256": "583c98d8a6a3950d9b7a03d5c6ffe521e4803a93fa33aacf6cd3226802662433",
-  "notes": "Поддержка 32-битных устройств (armeabi-v7a): ставится на Android TV приставки вроде Mi TV Stick 4K. Автообновление выбирает APK под архитектуру устройства. Скан серверов на 4-ядерных устройствах использует 32 воркера вместо 96 — меньше нагрузка на CPU.",
+  "versionCode": 5,
+  "versionName": "1.4",
+  "url": "https://github.com/d1antes/danyal/releases/download/v1.4/Danyal-arm64.apk",
+  "sha256": "17b3ae91e30f27e09520639251a75a30d4753f9e0f1b54fd242852a284015ac5",
+  "notes": "Исправлен краш при запуске в ландшафтной ориентации (на ТВ-приставках): в layout-land не было кнопки обновления, из-за чего приложение закрывалось сразу после открытия. В ландшафте добавлены фокус-рамка и навигация с пульта. Добавлен экран самодиагностики: при падении стек ошибки показывается на экране при следующем запуске.",
   "apks": {
     "armeabi-v7a": {
-      "url": "https://github.com/d1antes/danyal/releases/download/v1.3/Danyal-armeabi-v7a.apk",
-      "sha256": "2eecfedbf7ce2483caa8d7f5b05d8d8f78b67a0305393cdc7826ef3fb3e80b1a"
+      "url": "https://github.com/d1antes/danyal/releases/download/v1.4/Danyal-armeabi-v7a.apk",
+      "sha256": "30b480bbd65e514eff269a6b5ba77d759a18238bd90ed1f0f55bfcf7df1a26ff"
     },
     "arm64-v8a": {
-      "url": "https://github.com/d1antes/danyal/releases/download/v1.3/Danyal-arm64.apk",
-      "sha256": "583c98d8a6a3950d9b7a03d5c6ffe521e4803a93fa33aacf6cd3226802662433"
+      "url": "https://github.com/d1antes/danyal/releases/download/v1.4/Danyal-arm64.apk",
+      "sha256": "17b3ae91e30f27e09520639251a75a30d4753f9e0f1b54fd242852a284015ac5"
     },
     "x86_64": {
-      "url": "https://github.com/d1antes/danyal/releases/download/v1.3/Danyal-x86_64.apk",
-      "sha256": "0925e23a00560d3e9218250c3ef296b6a49b5ea6fe2799cdb4109f9fa2a89fc9"
+      "url": "https://github.com/d1antes/danyal/releases/download/v1.4/Danyal-x86_64.apk",
+      "sha256": "2a8df33d9e6e7ea842e26245f738a73cf00e5a1d02a1678ff840eef3c747f31d"
     }
   }
 }

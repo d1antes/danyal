@@ -69,6 +69,53 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Прошлый запуск упал — показываем стек на экране, пока не нажмут OK/Назад.
+        Crash.last(this)?.let {
+            showCrash("ПРОШЛЫЙ ЗАПУСК ЗАВЕРШИЛСЯ ОШИБКОЙ", it)
+            return
+        }
+        try {
+            startUi()
+        } catch (t: Throwable) {
+            showCrash("ОШИБКА ЗАПУСКА", Crash.format(t))
+        }
+    }
+
+    /** Показывает стек падения прямо на экране (на ТВ без adb это единственный способ его увидеть). */
+    private fun showCrash(title: String, trace: String) {
+        Crash.save(this, trace)
+        runCatching {
+            val text = TextView(this).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 13f
+                setPadding(32, 32, 32, 32)
+                typeface = android.graphics.Typeface.MONOSPACE
+                this.text = "$title\n\nOK / Назад — продолжить\n\n$trace"
+            }
+            val scroll = android.widget.ScrollView(this).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                isFocusable = true
+                addView(text)
+            }
+            scroll.setOnKeyListener { _, keyCode, event ->
+                val ok = keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                    keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                    keyCode == android.view.KeyEvent.KEYCODE_BACK
+                if (ok && event.action == android.view.KeyEvent.ACTION_UP) {
+                    Crash.clear(this)
+                    startUi()
+                    true
+                } else {
+                    false
+                }
+            }
+            setContentView(scroll)
+            scroll.requestFocus()
+        }
+    }
+
+    private fun startUi() {
         setContentView(R.layout.activity_main)
 
         prefs = getSharedPreferences("danyal", MODE_PRIVATE)
@@ -164,7 +211,7 @@ class MainActivity : Activity() {
     }
 
     private fun initUpdate() {
-        val btn = findViewById<TextView>(R.id.btnUpdate)
+        val btn = findViewById<TextView>(R.id.btnUpdate) ?: return
         btn.setOnClickListener {
             val info = updateInfo ?: return@setOnClickListener
             btn.isEnabled = false
